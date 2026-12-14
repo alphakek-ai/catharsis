@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
 
+concurrency:
+  group: claude-code-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   claude-review:
     if: "!endsWith(github.actor, '[bot]')"
@@ -14,8 +18,8 @@ jobs:
       issues: write
       actions: read
     env:
-      # Passed via job-level env (never with.anthropic_api_key) alongside classify_inline_comments: 'false'
-      # so claude-code-action's inline-comment classifier can never send our key to api.anthropic.com.
+      # Passed via job-level env (never with.anthropic_api_key) so post-buffered-inline-comments
+      # never sees the key; classify_inline_comments: 'false' separately disables buffering.
       ANTHROPIC_API_KEY: ${{ secrets.AESOTERIC_API_KEY }}
       ANTHROPIC_BASE_URL: https://api.aesoteric.ai
       ANTHROPIC_DEFAULT_HAIKU_MODEL: DeepSeek-V4.1-Flash-1017-aeso
@@ -40,6 +44,7 @@ jobs:
               "env": {
                 "CLAUDE_CODE_SUBAGENT_MODEL": "DeepSeek-V4.1-Flash-1017-aeso",
                 "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
                 "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "900000"
               }
             }
@@ -69,4 +74,4 @@ jobs:
             Skip formatting nits and style preferences — focus on things that matter.
 
           claude_args: |
-            --model DeepSeek-V4.1-Flash-1017-aeso --allowedTools "Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --model DeepSeek-V4.1-Flash-1017-aeso --allowedTools "Read,Grep,Glob,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh run view:*),Bash(gh run list:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git branch:*),Bash(git ls-files:*),Bash(git blame:*),Bash(git merge-base:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(echo:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(jq:*),Bash(rg:*),Bash(grep:*),Bash(find:*),Bash(sort:*),Bash(uniq:*),Bash(cut:*),Bash(tr:*),Bash(diff:*)"
